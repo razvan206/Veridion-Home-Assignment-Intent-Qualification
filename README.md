@@ -1,4 +1,4 @@
-Pentru inceputul acestui proiect as vrea sa adaug ca nu am o baza solida de ML dar am invatat si inca invat pe parcursul acestui proiect, README-ul va fi scris gradual pe masura ce avansez in proiect si imi voi expune modul de gandire si metodele pe care le-am incercat pentru a rezolva aceasta problema:
+Pentru inceputul acestui proiect as vrea sa adaug ca nu am o baza solida de ML dar am invatat si inca invat pe parcurs, README-ul va fi scris gradual pe masura ce avansez in proiect si imi voi expune modul de gandire si metodele pe care le-am incercat pentru a rezolva aceasta problema:
 
 Intent Qualification
 
