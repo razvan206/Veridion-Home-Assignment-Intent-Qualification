@@ -5,11 +5,11 @@ from google.genai import types
 from typing import Optional, List
 from pydantic import BaseModel, Field
 from dotenv import load_dotenv
+from sentence_transformers import SentenceTransformer, util, CrossEncoder
 
 
 load_dotenv()
 df = pd.read_json("data/companies.jsonl", lines=True)
-
 class CriteriiDeCautare(BaseModel):
     countries_or_cities: Optional[List[str]] = Field(
         default=None,
@@ -57,7 +57,7 @@ def extrage_criterii(query_user: str) -> CriteriiDeCautare :
         )
     return response.parsed
 
-q = "Renewable energy equipment manufacturers in Scandinavia"
+q = "it company from romania"
 criterii = extrage_criterii(q)
 print("Query1 :", criterii.model_dump())
 print(len(df))
@@ -84,3 +84,65 @@ def filtru_companii_preliminar(df: pd.DataFrame, criterii: CriteriiDeCautare) ->
 
 df = filtru_companii_preliminar(df,criterii)
 print(len(df))
+
+#operational_name, primary_naics, secondary_naics, description, bussines_model, core_offerings, tarket_markets
+
+model = SentenceTransformer("all-MiniLM-L6-v2")
+
+lista_top_documente = (
+    df["operational_name"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["primary_naics"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["secondary_naics"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["description"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["business_model"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["core_offerings"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["target_markets"].fillna("").astype(str).str.strip()
+).tolist()
+
+doc_embedding = model.encode(
+    lista_top_documente, convert_to_tensor=True, show_progress_bar=False
+)
+query_embedding = model.encode(
+    criterii.semantic_query, convert_to_tensor=True, show_progress_bar=False
+)
+
+scoruri = util.cos_sim(query_embedding, doc_embedding)[0]
+
+df["similarity_score"] = scoruri.cpu().numpy()
+df = df.sort_values(by="similarity_score",ascending=False)
+
+df = df.head(10)
+lista_top_documente_v2 = (
+    df["operational_name"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["primary_naics"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["secondary_naics"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["description"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["business_model"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["core_offerings"].fillna("").astype(str).str.strip()
+    + " - " +
+    df["target_markets"].fillna("").astype(str).str.strip()
+).tolist()
+
+print(df["operational_name"])
+
+perechi_cross_encoder = [
+    (criterii.semantic_query, text) for text in lista_top_documente_v2
+]
+
+cross_encoder = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2", device="cpu")
+
+scoruri_cross_encoder = cross_encoder.predict(perechi_cross_encoder)
+df["scoruri_cross_encoder"]=scoruri_cross_encoder
+df=df.sort_values(by="scoruri_cross_encoder",ascending=False)
+print(df.iloc[0])
