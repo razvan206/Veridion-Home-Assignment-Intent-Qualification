@@ -1,4 +1,6 @@
 import pandas as pd
+import ast
+import json
 import numpy as np
 from google import genai
 from google.genai import types
@@ -10,6 +12,7 @@ from sentence_transformers import SentenceTransformer, util, CrossEncoder
 
 load_dotenv()
 df = pd.read_json("data/companies.jsonl", lines=True)
+
 class CriteriiDeCautare(BaseModel):
     countries_or_cities: Optional[List[str]] = Field(
         default=None,
@@ -36,7 +39,7 @@ class CriteriiDeCautare(BaseModel):
         description="true daca cauta companii listate la bursa ('public'), False dacă sunt private, altfel None"
     )
     semantic_query: str = Field(
-        description="Cealalta parte din query obtinuta prin eliminarea sintaxei descriptive precum an, model de bussines, oras sau numar de angajati"
+        description="Cealalta parte din query obtinuta prin eliminarea sintaxei descriptive precum an, model de bussines, oras sau numar de angajati + 3 cuvinte similare"
     )
 
 client = genai.Client()
@@ -48,7 +51,8 @@ def extrage_criterii(query_user: str) -> CriteriiDeCautare :
         config=types.GenerateContentConfig(
             system_instruction = (
                 "Esti un parser de interogari pentru o baza de date de companii. "
-                "Extrage filterele structurate exacte din cererea utilizatorului si lasa in 'semantic_query' doar descrierea activitatii/industriei."
+                "Extrage filterele structurate exacte din cererea utilizatorului si lasa in 'semantic_query' doar descrierea activitatii/industriei fara adjective geografie precum nord sud est europa/america etc. FOLOSESTE DOAR ENGLEZA "
+                "In semantic_query vreau sa rescrii termenul ramas din query cu DOAR 3 termeni conexi industriei(CONCRETI SI SPECIFICI) "
             ),
             response_mime_type="application/json",
             response_schema=CriteriiDeCautare,
@@ -57,9 +61,27 @@ def extrage_criterii(query_user: str) -> CriteriiDeCautare :
         )
     return response.parsed
 
-q = "it company from romania"
+
+def normalize_field(val):
+    if isinstance(val, dict):
+        return val
+    if pd.isna(val) or val is None:
+        return None
+    if isinstance(val, str):
+        val_clean = val.strip()
+        if not val_clean:
+            return None
+        try:
+            return ast.literal_eval(val_clean)
+        except (ValueError, SyntaxError):
+            return val
+    return val
+
+df["address"]=df["address"].apply(normalize_field)
+df["primary_naics"] = df["primary_naics"].apply(normalize_field)
+q = "company from Romania that i can buy groceries from"
 criterii = extrage_criterii(q)
-print("Query1 :", criterii.model_dump())
+print("Query :", criterii.model_dump())
 print(len(df))
 
 def filtru_companii_preliminar(df: pd.DataFrame, criterii: CriteriiDeCautare) -> pd.DataFrame:
@@ -76,6 +98,9 @@ def filtru_companii_preliminar(df: pd.DataFrame, criterii: CriteriiDeCautare) ->
     if criterii.is_public is not None:
         mask &= df["is_public"] == criterii.is_public
 
+    if criterii.year_founded_min is not None:
+        mask &= df["year_founded"] >= criterii.year_founded_min
+
     if criterii.countries_or_cities:
         coduri_tari = [c for c in criterii.countries_or_cities]
         cod_tara = df["address"].str["country_code"]
@@ -84,25 +109,26 @@ def filtru_companii_preliminar(df: pd.DataFrame, criterii: CriteriiDeCautare) ->
 
 df = filtru_companii_preliminar(df,criterii)
 print(len(df))
-
+print(df["operational_name"])
 #operational_name, primary_naics, secondary_naics, description, bussines_model, core_offerings, tarket_markets
 
-model = SentenceTransformer("all-MiniLM-L6-v2")
+model = SentenceTransformer("BAAI/bge-small-en-v1.5", device="mps")
 
 lista_top_documente = (
+    "operational_name: " + 
     df["operational_name"].fillna("").astype(str).str.strip()
     + " - " +
-    df["primary_naics"].fillna("").astype(str).str.strip()
-    + " - " +
-    df["secondary_naics"].fillna("").astype(str).str.strip()
-    + " - " +
-    df["description"].fillna("").astype(str).str.strip()
-    + " - " +
+    "bussines_model: " +
     df["business_model"].fillna("").astype(str).str.strip()
     + " - " +
+    "core_offerings: " +
     df["core_offerings"].fillna("").astype(str).str.strip()
     + " - " +
-    df["target_markets"].fillna("").astype(str).str.strip()
+    "primary_naics: " + 
+    df["primary_naics"].str["label"].fillna("").astype(str).str.strip()
+    + " - " +
+    "description: " +
+    df["description"].fillna("").astype(str).str.strip()
 ).tolist()
 
 doc_embedding = model.encode(
@@ -117,21 +143,22 @@ scoruri = util.cos_sim(query_embedding, doc_embedding)[0]
 df["similarity_score"] = scoruri.cpu().numpy()
 df = df.sort_values(by="similarity_score",ascending=False)
 
-df = df.head(10)
+df = df.head(30)
 lista_top_documente_v2 = (
+    "operational_name: " + 
     df["operational_name"].fillna("").astype(str).str.strip()
     + " - " +
-    df["primary_naics"].fillna("").astype(str).str.strip()
-    + " - " +
-    df["secondary_naics"].fillna("").astype(str).str.strip()
-    + " - " +
-    df["description"].fillna("").astype(str).str.strip()
-    + " - " +
+    "bussines_model: " +
     df["business_model"].fillna("").astype(str).str.strip()
     + " - " +
+    "core_offerings: " +
     df["core_offerings"].fillna("").astype(str).str.strip()
+    + " - " + 
+    "primary_naics: " + 
+    df["primary_naics"].str["label"].fillna("").astype(str).str.strip()
     + " - " +
-    df["target_markets"].fillna("").astype(str).str.strip()
+    "description: " +
+    df["description"].fillna("").astype(str).str.strip()
 ).tolist()
 
 print(df["operational_name"])
@@ -140,7 +167,7 @@ perechi_cross_encoder = [
     (criterii.semantic_query, text) for text in lista_top_documente_v2
 ]
 
-cross_encoder = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2", device="cpu")
+cross_encoder = CrossEncoder("BAAI/bge-reranker-base", device="mps")
 
 scoruri_cross_encoder = cross_encoder.predict(perechi_cross_encoder)
 df["scoruri_cross_encoder"]=scoruri_cross_encoder
