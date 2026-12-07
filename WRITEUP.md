@@ -18,6 +18,7 @@ Also my approach to generate relevant words similar to semantic query for the cr
 
 3.4 Scaling
 Because i choosed large models for the last two layers it could last a lot to process a 500 000 companies database, so i would change the transformers parameters such as batch_size or use smaller models only for english and make my Cross-Encoder window larger in the last layer so i can choose from more companies.
+Next I would make an automation with AI agents that extend my database and improve the parameters from the model I used in the project or even train my own on specific databases so this could scale really well.
 
 3.5 Failure Modes
 My system could produce incorrect results if there are more N/A columns than ones with a certain value so I would try to have certain filters also for query, proposing a certain template that works the best for finding a relevant company for an individual user.

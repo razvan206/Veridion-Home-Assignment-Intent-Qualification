@@ -15,4 +15,4 @@ Alta problema a intervenit cand am realizat ca pot filtra companiile dupa niste 
 De asemenea am intampinat probleme si in alegerea unui model bun pentru use-case-ul cu un database de companii, iar in urma experimentarii am ajuns la BAAI/bge-reranker-v2-m3 pentru CrossEncoder si la BAAI/bge-m3 pentru primul strat de cautari Bi-Encoder.
 Am decis ca modelele mentionate anterior sunt destul de mari si nu sunt ofera rezultate strict mai bune asa ca o sa revin la ceva mai rapid precum BAAI/bge-reranker-base si BAAI/bge-small-en-v1.5.
 
-Am eliminat
+Mai departe as vrea sa automatizez un sistem de testare care sa imi imbunatateasca solutia creand pe baza companiilor existente din baza de date si alte intrari similare sau edge case-uri pentru a testa limitele implementarii si a vedea eventualele erori.

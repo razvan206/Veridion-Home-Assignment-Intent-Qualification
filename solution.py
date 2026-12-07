@@ -14,7 +14,7 @@ load_dotenv()
 df = pd.read_json("data/companies.jsonl", lines=True)
 
 class CriteriiDeCautare(BaseModel):
-    countries_or_cities: Optional[List[str]] = Field(
+    countries: Optional[List[str]] = Field(
         default=None,
         description="Coduri de tara ISO 3166-1 alpha-2 în litere mici (ex: 'ro', 'de', 'fr', 'es', 'pt', 'be'). Daca userul mentioneaza o regiune ex Europa converteste in codurile aferente tarii/tarilor respective."
     )
@@ -79,7 +79,7 @@ def normalize_field(val):
 
 df["address"]=df["address"].apply(normalize_field)
 df["primary_naics"] = df["primary_naics"].apply(normalize_field)
-q = "company from Romania that i can buy groceries from"
+q = "Companies that manufacture or supply critical components for electric vehicle battery production"
 criterii = extrage_criterii(q)
 print("Query :", criterii.model_dump())
 print(len(df))
@@ -101,8 +101,8 @@ def filtru_companii_preliminar(df: pd.DataFrame, criterii: CriteriiDeCautare) ->
     if criterii.year_founded_min is not None:
         mask &= df["year_founded"] >= criterii.year_founded_min
 
-    if criterii.countries_or_cities:
-        coduri_tari = [c for c in criterii.countries_or_cities]
+    if criterii.countries:
+        coduri_tari = [c for c in criterii.countries]
         cod_tara = df["address"].str["country_code"]
         mask &= cod_tara.isin(coduri_tari)   
     return df[mask]
@@ -114,22 +114,24 @@ print(df["operational_name"])
 
 model = SentenceTransformer("BAAI/bge-small-en-v1.5", device="mps")
 
-lista_top_documente = (
-    "operational_name: " + 
-    df["operational_name"].fillna("").astype(str).str.strip()
-    + " - " +
-    "bussines_model: " +
-    df["business_model"].fillna("").astype(str).str.strip()
-    + " - " +
-    "core_offerings: " +
-    df["core_offerings"].fillna("").astype(str).str.strip()
-    + " - " +
-    "primary_naics: " + 
-    df["primary_naics"].str["label"].fillna("").astype(str).str.strip()
-    + " - " +
-    "description: " +
-    df["description"].fillna("").astype(str).str.strip()
-).tolist()
+def build_doc(row):
+    list_doc = []
+    if pd.notna(row["operational_name"]) and str(row["operational_name"]).strip():
+        list_doc.append("operational_name: " + str(row["operational_name"]).strip() + " - ")
+    if isinstance(row["business_model"],list) and row["business_model"]:
+        list_doc.append("business_model: "  + str(row["business_model"]).strip() + " - ")
+    if isinstance(row["core_offerings"],list) and row["core_offerings"]:
+        list_doc.append("core_offerings: " + str(row["core_offerings"]).strip() + " - ")
+    if isinstance(row["primary_naics"], dict) and row["primary_naics"].get("label"):
+        list_doc.append("primary_naics: " + str(row["primary_naics"].get("label")).strip() + " - ")
+    if pd.notna(row["description"]) and str(row["description"]).strip():
+        list_doc.append("description: " + str(row["description"]).strip())
+    return "".join(list_doc)
+
+lista_top_documente = df.apply(build_doc, axis=1)
+df["lista_top_documente"] = lista_top_documente
+
+lista_top_documente = df["lista_top_documente"].tolist()
 
 doc_embedding = model.encode(
     lista_top_documente, convert_to_tensor=True, show_progress_bar=False
@@ -144,22 +146,7 @@ df["similarity_score"] = scoruri.cpu().numpy()
 df = df.sort_values(by="similarity_score",ascending=False)
 
 df = df.head(30)
-lista_top_documente_v2 = (
-    "operational_name: " + 
-    df["operational_name"].fillna("").astype(str).str.strip()
-    + " - " +
-    "bussines_model: " +
-    df["business_model"].fillna("").astype(str).str.strip()
-    + " - " +
-    "core_offerings: " +
-    df["core_offerings"].fillna("").astype(str).str.strip()
-    + " - " + 
-    "primary_naics: " + 
-    df["primary_naics"].str["label"].fillna("").astype(str).str.strip()
-    + " - " +
-    "description: " +
-    df["description"].fillna("").astype(str).str.strip()
-).tolist()
+lista_top_documente_v2 = df["lista_top_documente"].tolist()
 
 print(df["operational_name"])
 
