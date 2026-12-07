@@ -79,7 +79,7 @@ def normalize_field(val):
 
 df["address"]=df["address"].apply(normalize_field)
 df["primary_naics"] = df["primary_naics"].apply(normalize_field)
-q = "Companies that manufacture or supply critical components for electric vehicle battery production"
+q = "Construction companies in the United States with revenue over $50 million"
 criterii = extrage_criterii(q)
 print("Query :", criterii.model_dump())
 print(len(df))

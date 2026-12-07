@@ -1,0 +1,882 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Intent Qualification</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ============ Tokens ============ */
+  :root{
+    --bg:        #0a0c10;
+    --surface:   #141821;
+    --surface-2: #1b212c;
+    --border:    #2a313e;
+    --border-soft: #1f2530;
+    --text:      #ecedf1;
+    --text-dim:  #9aa3b2;
+    --text-faint:#5c6577;
+    --accent:    #e8a23d;
+    --accent-soft: rgba(232,162,61,.14);
+    --accent-dim:#8a6224;
+    --cool:      #5b6472;
+    --cool-dim:  #333a46;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background:var(--bg); color:var(--text);
+    font-family:var(--font-sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  body{
+    display:flex; align-items:center; justify-content:center;
+    overflow:hidden;
+  }
+  ::selection{ background:var(--accent-soft); color:var(--accent); }
+
+  h1,h2,h3,p,ul,ol{ margin:0; padding:0; text-wrap:balance; }
+  ul{ list-style:none; }
+
+  /* ============ Deck shell (16:9) ============ */
+  .deck-wrap{
+    position:relative;
+    width:100vw; height:100vh;
+    max-width: calc(100vh * 16 / 9);
+    max-height: calc(100vw * 9 / 16);
+    aspect-ratio:16/9;
+    background:var(--bg);
+    overflow:hidden;
+    container-type: inline-size;
+  }
+
+  .slide{
+    position:absolute; inset:0;
+    display:flex; flex-direction:column; justify-content:center;
+    padding: 6.2cqw 7.4cqw;
+    opacity:0; transform:translateY(1.4cqw);
+    transition: opacity .5s cubic-bezier(.4,0,.2,1), transform .5s cubic-bezier(.4,0,.2,1);
+    pointer-events:none;
+  }
+  .slide.active{ opacity:1; transform:none; pointer-events:auto; }
+  .slide.exit-up{ transform:translateY(-1.4cqw); }
+
+  /* ============ Typography scale (cqw-based) ============ */
+  .eyebrow{
+    display:flex; align-items:center; gap:.6cqw;
+    font-family:var(--font-mono); font-weight:600;
+    font-size:1.02cqw; letter-spacing:.16em; text-transform:uppercase;
+    color:var(--accent); margin-bottom:1.6cqw;
+  }
+  .eyebrow::before{
+    content:''; display:inline-block; width:.9cqw; height:.9cqw;
+    background:var(--accent); border-radius:1px;
+  }
+  .eyebrow .sep{ color:var(--text-faint); font-weight:400; }
+  .eyebrow .section-of{ color:var(--text-faint); }
+
+  .slide-title{
+    font-size:3.0cqw; font-weight:700; line-height:1.16;
+    letter-spacing:-.01em; color:var(--text);
+    max-width:34cqw;
+  }
+  .slide-title .accent{ color:var(--accent); }
+  .slide-title .strike{ color:var(--text-faint); text-decoration:line-through; text-decoration-thickness:.12em; text-decoration-color:var(--cool); }
+
+  .lede{
+    font-size:1.3cqw; color:var(--text-dim); font-weight:400;
+    margin-top:1.1cqw; max-width:36cqw; line-height:1.5;
+  }
+
+  .bullets{ margin-top:2.4cqw; display:flex; flex-direction:column; gap:1.15cqw; max-width:40cqw; }
+  .bullets li{
+    position:relative; padding-left:1.5cqw;
+    font-size:1.28cqw; line-height:1.48; color:var(--text);
+  }
+  .bullets li::before{
+    content:''; position:absolute; left:0; top:.55em;
+    width:.6cqw; height:.14cqw; background:var(--accent);
+  }
+  .bullets li b, .bullets li strong{ color:var(--accent); font-weight:600; }
+  .bullets li .dim{ color:var(--text-dim); }
+
+  .mono{ font-family:var(--font-mono); }
+  .tag{
+    font-family:var(--font-mono); font-size:1.0cqw; font-weight:500;
+    color:var(--text-dim); background:var(--surface-2);
+    border:1px solid var(--border); padding:.45cqw .9cqw; border-radius:5px;
+    display:inline-flex; align-items:center; gap:.5cqw;
+  }
+  .tag.accent{ color:var(--accent); border-color:var(--accent-dim); background:var(--accent-soft); }
+
+  .pill-row{ display:flex; flex-wrap:wrap; gap:.6cqw; margin-top:1.8cqw; max-width:46cqw; }
+  .pill{
+    font-family:var(--font-mono); font-size:.98cqw; color:var(--text-dim);
+    border:1px solid var(--border); border-radius:20px; padding:.4cqw 1cqw;
+    background:var(--surface);
+  }
+
+  .big-stat{
+    font-family:var(--font-mono); font-weight:700; color:var(--accent);
+    font-size:5.6cqw; line-height:1; letter-spacing:-.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .big-stat + .stat-label{ margin-top:.5cqw; }
+  .stat-label{
+    font-family:var(--font-mono); font-size:1.0cqw; color:var(--text-faint);
+    letter-spacing:.08em; text-transform:uppercase;
+  }
+
+  .code-block{
+    font-family:var(--font-mono); font-size:1.08cqw; line-height:1.62;
+    background:var(--surface); border:1px solid var(--border);
+    border-radius:8px; padding:1.5cqw 1.7cqw; color:var(--text-dim);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.02);
+  }
+  .code-block .k{ color:#7fa8c9; }
+  .code-block .t{ color:var(--cool); }
+  .code-block .s{ color:#9bcf9b; }
+  .code-block .c{ color:var(--text-faint); }
+  .code-block .n{ color:var(--accent); }
+  .code-block .ph{ color:var(--accent); font-style:italic; }
+
+  .code-title{
+    font-family:var(--font-mono); font-size:.92cqw; color:var(--text-faint);
+    letter-spacing:.08em; text-transform:uppercase; margin-bottom:.7cqw;
+    display:flex; align-items:center; gap:.5cqw;
+  }
+  .code-title::before{ content:'›_'; color:var(--accent); }
+
+  .two-col{ display:grid; grid-template-columns:1fr 1fr; gap:3cqw; margin-top:2cqw; align-items:start; }
+  .two-col.wide-right{ grid-template-columns: .85fr 1.15fr; }
+
+  .footer-chrome{
+    position:absolute; left:7.4cqw; right:7.4cqw; bottom:3cqw;
+    display:flex; justify-content:space-between; align-items:center;
+    font-family:var(--font-mono); font-size:.86cqw; color:var(--text-faint);
+    letter-spacing:.06em; pointer-events:none;
+  }
+
+  /* ============ Chrome: progress + counter ============ */
+  .progress-track{
+    position:absolute; top:0; left:0; right:0; height:3px;
+    background:var(--border-soft); z-index:40;
+  }
+  .progress-fill{
+    height:100%; width: calc(100% / 14);
+    background:var(--accent);
+    transition: width .45s cubic-bezier(.4,0,.2,1);
+  }
+  .counter{
+    position:absolute; bottom:1.6cqw; right:2cqw; z-index:40;
+    font-family:var(--font-mono); font-size:.92cqw; color:var(--text-faint);
+    font-variant-numeric: tabular-nums; letter-spacing:.04em;
+  }
+  .counter .cur{ color:var(--text-dim); }
+
+  /* ============ Nav zones + buttons ============ */
+  .nav-zone{ position:absolute; top:0; bottom:0; width:12%; z-index:30; cursor:pointer; }
+  .nav-zone.left{ left:0; }
+  .nav-zone.right{ right:0; }
+
+  .nav-btn{
+    position:absolute; bottom:1.5cqw; z-index:40;
+    width:2.6cqw; height:2.6cqw; border-radius:50%;
+    background:var(--surface); border:1px solid var(--border);
+    display:flex; align-items:center; justify-content:center;
+    cursor:pointer; transition:border-color .2s, background .2s;
+    opacity:.75;
+  }
+  .nav-btn:hover{ border-color:var(--accent-dim); background:var(--surface-2); opacity:1; }
+  .nav-btn svg{ width:1cqw; height:1cqw; stroke:var(--text-dim); }
+  .nav-btn.prev{ left:2cqw; }
+  .nav-btn.next{ left:5cqw; }
+  .nav-btn:active{ transform:scale(.94); }
+
+  .hint{
+    position:absolute; top:1.6cqw; right:2cqw; z-index:40;
+    font-family:var(--font-mono); font-size:.82cqw; color:var(--text-faint);
+    letter-spacing:.04em;
+  }
+  .hint kbd{
+    font-family:var(--font-mono); background:var(--surface-2); border:1px solid var(--border);
+    border-radius:4px; padding:.05cqw .5cqw; color:var(--text-dim); font-size:.82cqw;
+  }
+
+  /* ============ Notes drawer ============ */
+  .notes-drawer{
+    position:absolute; left:0; right:0; bottom:0; z-index:50;
+    max-height:34%;
+    background:var(--surface); border-top:1px solid var(--border);
+    transform:translateY(100%); transition:transform .32s cubic-bezier(.4,0,.2,1);
+    padding:1.8cqw 7.4cqw; overflow:auto;
+  }
+  .notes-drawer.open{ transform:translateY(0); }
+  .notes-label{
+    font-family:var(--font-mono); font-size:.86cqw; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--accent); margin-bottom:.7cqw;
+  }
+  .notes-text{ font-size:1.2cqw; line-height:1.6; color:var(--text-dim); max-width:60cqw; }
+
+  /* ============ Reveal animation ============ */
+  @keyframes riseIn{
+    from{ opacity:0; transform:translateY(.8cqw); }
+    to{ opacity:1; transform:none; }
+  }
+  .reveal-item{ animation: riseIn .5s cubic-bezier(.4,0,.2,1) both; animation-delay: var(--d, 0s); }
+  @media (prefers-reduced-motion: reduce){
+    .reveal-item{ animation:none; }
+    .slide{ transition:opacity .2s linear; }
+  }
+
+  /* ============ Diagram shared styles ============ */
+  .diagram{ margin-top:1.6cqw; }
+  svg .d-box{ fill:var(--surface-2); stroke:var(--border); stroke-width:1.2; }
+  svg .d-box-accent{ fill:var(--accent-soft); stroke:var(--accent-dim); stroke-width:1.2; }
+  svg .d-line{ stroke:var(--text-faint); stroke-width:1.4; fill:none; }
+  svg .d-line-accent{ stroke:var(--accent); stroke-width:1.6; fill:none; }
+  svg .d-label{ fill:var(--text-dim); font-family:var(--font-sans); }
+  svg .d-label-mono{ fill:var(--text-dim); font-family:var(--font-mono); }
+  svg .d-label-dim{ fill:var(--text-faint); font-family:var(--font-mono); }
+  svg .d-label-accent{ fill:var(--accent); font-family:var(--font-mono); font-weight:700; }
+  svg .d-dot{ fill:var(--cool); }
+  svg .d-dot-accent{ fill:var(--accent); }
+
+  /* ============ Tables ============ */
+  table.compare{ width:100%; border-collapse:collapse; margin-top:2cqw; }
+  table.compare th, table.compare td{
+    text-align:left; padding:1.1cqw 1.4cqw; border-bottom:1px solid var(--border-soft);
+    font-size:1.12cqw;
+  }
+  table.compare th{
+    font-family:var(--font-mono); font-size:.9cqw; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--text-faint); border-bottom:1px solid var(--border);
+  }
+  table.compare td.layer{ font-weight:600; color:var(--text); }
+  table.compare td.layer .sub{ display:block; font-family:var(--font-mono); font-size:.86cqw; color:var(--text-faint); font-weight:400; margin-top:.2cqw; }
+  .dots{ display:flex; gap:.35cqw; }
+  .dots i{ width:.78cqw; height:.78cqw; border-radius:50%; background:var(--border); display:inline-block; }
+  .dots i.on{ background:var(--accent); }
+
+  /* ============ Cards ============ */
+  .card{
+    background:var(--surface); border:1px solid var(--border); border-radius:10px;
+    padding:1.6cqw 1.8cqw;
+  }
+  .card.cool{ border-color:var(--border); }
+  .card.hot{ border-color:var(--accent-dim); background:var(--accent-soft); }
+  .card-label{
+    font-family:var(--font-mono); font-size:.86cqw; letter-spacing:.1em; text-transform:uppercase;
+    color:var(--text-faint); margin-bottom:.8cqw;
+  }
+  .card.hot .card-label{ color:var(--accent); }
+  .card-title{ font-family:var(--font-mono); font-weight:700; font-size:1.25cqw; color:var(--text); }
+  .card-title.cool-text{ color:var(--text-dim); }
+  .card-sub{ font-size:1.0cqw; color:var(--text-dim); margin-top:.8cqw; line-height:1.5; }
+  .card ul{ margin-top:.9cqw; display:flex; flex-direction:column; gap:.5cqw; }
+  .card li{ font-size:1.0cqw; color:var(--text-dim); padding-left:1.1cqw; position:relative; }
+  .card li::before{ content:'–'; position:absolute; left:0; color:var(--text-faint); }
+
+  /* ============ Step flow (worked example) ============ */
+  .step-flow{ display:flex; flex-direction:column; gap:1.1cqw; margin-top:1.6cqw; }
+  .step{ display:flex; gap:1.3cqw; align-items:flex-start; }
+  .step-idx{
+    flex:none; width:2.1cqw; height:2.1cqw; border-radius:50%;
+    border:1px solid var(--border); display:flex; align-items:center; justify-content:center;
+    font-family:var(--font-mono); font-size:.95cqw; color:var(--text-dim); margin-top:.1cqw;
+  }
+  .step.final .step-idx{ background:var(--accent); border-color:var(--accent); color:#1a1304; font-weight:700; }
+  .step-body{ flex:1; }
+  .step-label{ font-family:var(--font-mono); font-size:.86cqw; letter-spacing:.08em; text-transform:uppercase; color:var(--text-faint); margin-bottom:.4cqw; }
+  .step.final .step-label{ color:var(--accent); }
+
+  .placeholder{ color:var(--accent); font-style:italic; }
+
+  /* ============ Query quote ============ */
+  .query-quote{
+    font-family:var(--font-mono); font-size:1.28cqw; color:var(--text);
+    border-left:2px solid var(--accent); padding-left:1.3cqw; line-height:1.55;
+    max-width:42cqw;
+  }
+
+  /* ============ Title slide ============ */
+  .title-slide{ justify-content:center; }
+  .title-kicker{
+    font-family:var(--font-mono); font-size:1.0cqw; letter-spacing:.2em; text-transform:uppercase;
+    color:var(--text-faint); margin-bottom:1.6cqw;
+  }
+  .title-main{ font-size:4.6cqw; font-weight:800; line-height:1.08; letter-spacing:-.015em; max-width:50cqw; }
+  .title-main .accent{ color:var(--accent); }
+  .title-sub{ font-size:1.5cqw; color:var(--text-dim); margin-top:1.2cqw; font-weight:400; max-width:40cqw; }
+  .title-byline{
+    margin-top:3.2cqw; display:flex; gap:2.2cqw; align-items:center;
+    font-family:var(--font-mono); font-size:1.05cqw; color:var(--text-dim);
+  }
+  .title-byline .name{ color:var(--text); font-weight:600; }
+  .title-byline .divider{ width:1px; height:1.2cqw; background:var(--border); }
+  .title-pipe{
+    margin-top:2.8cqw; display:flex; gap:.9cqw; align-items:center;
+    font-family:var(--font-mono); font-size:.92cqw; color:var(--text-faint);
+  }
+  .title-pipe .seg{ padding:.4cqw .9cqw; border:1px solid var(--border); border-radius:6px; }
+  .title-pipe .seg.final{ color:var(--accent); border-color:var(--accent-dim); background:var(--accent-soft); }
+  .title-pipe .arrow{ color:var(--text-faint); }
+
+  /* ============ Closing slide ============ */
+  .close-slide{ align-items:flex-start; }
+  .repo-pill{
+    margin-top:2.6cqw; display:inline-flex; align-items:center; gap:.7cqw;
+    font-family:var(--font-mono); font-size:1.15cqw; color:var(--accent);
+    border:1px solid var(--accent-dim); background:var(--accent-soft);
+    padding:.75cqw 1.4cqw; border-radius:8px;
+  }
+
+  /* ============ Print ============ */
+  @media print{
+    @page{ size: 1280px 720px; margin:0; }
+    html,body{ height:auto; overflow:visible; background:var(--bg); }
+    * { -webkit-print-color-adjust:exact; print-color-adjust:exact; color-adjust:exact; }
+    .deck-wrap{
+      position:static; width:1280px; height:auto; max-width:none; max-height:none;
+      aspect-ratio:auto; overflow:visible;
+    }
+    .slide{
+      position:relative; width:1280px; height:720px;
+      opacity:1 !important; transform:none !important; pointer-events:auto;
+      page-break-after:always; break-after:page;
+    }
+    .progress-track, .counter, .nav-zone, .nav-btn, .hint, .notes-drawer{ display:none !important; }
+    .reveal-item{ animation:none !important; opacity:1 !important; transform:none !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="deck-wrap" id="deck">
+
+  <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  <div class="counter"><span class="cur" id="curNum">01</span> / <span id="totalNum">14</span></div>
+  <div class="hint"><kbd>←</kbd> <kbd>→</kbd> navigate &nbsp; <kbd>N</kbd> notes</div>
+
+  <!-- ============ SLIDE 1 — TITLE ============ -->
+  <section class="slide title-slide active" data-notes="This project is about company search that understands intent, not just wording. I'll walk through a three-layer retrieve-and-rerank pipeline I built — structured filtering, bi-encoder retrieval, and cross-encoder reranking — and the trade-offs behind each choice. Let's start with the core problem it solves.">
+    <div class="title-kicker">Veridion — Technical Home Assignment</div>
+    <h1 class="title-main">Intent Qualification<br><span class="accent">Retrieve &amp; Rerank</span> for Company Search</h1>
+    <p class="title-sub">Finding the company that's <strong style="color:var(--text)">relevant</strong> — not just the one that sounds <span style="text-decoration:line-through;color:var(--text-faint)">similar</span>.</p>
+    <div class="title-byline">
+      <span class="name">Razvan Voica</span>
+      <span class="divider"></span>
+      <span>Veridion Home Assignment</span>
+    </div>
+    <div class="title-pipe">
+      <span class="seg">query</span><span class="arrow">→</span>
+      <span class="seg">filter</span><span class="arrow">→</span>
+      <span class="seg">retrieve</span><span class="arrow">→</span>
+      <span class="seg">rerank</span><span class="arrow">→</span>
+      <span class="seg final">relevant</span>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE 2 — THE PROBLEM ============ -->
+  <section class="slide" data-notes="A user describes what they need in plain language — not in the vocabulary a company profile uses. Pure embedding similarity rewards companies that sound like the query, which isn't the same as satisfying the actual business constraints like geography, size, or structure. The goal of this whole pipeline is to close that gap between 'sounds like' and 'is actually the answer'.">
+    <div class="eyebrow">The Problem</div>
+    <div class="two-col wide-right">
+      <div>
+        <h2 class="slide-title">A relevant match isn't always the <span class="strike">similar</span>-<span class="accent">sounding</span> one</h2>
+        <ul class="bullets">
+          <li>The user writes a free-text <b>intent</b>, not a structured company profile.</li>
+          <li>Embedding similarity surfaces companies that <span class="dim">sound like</span> the query.</li>
+          <li>Sounding similar ≠ satisfying <b>geography, size, revenue, structure</b>.</li>
+          <li>Goal: the company that matches <b>intent</b> — even if its wording looks nothing like the query.</li>
+        </ul>
+      </div>
+      <div class="diagram">
+        <svg viewBox="0 0 480 300" width="100%" style="max-width:26cqw">
+          <line x1="150" y1="150" x2="90" y2="80" class="d-line"/>
+          <line x1="150" y1="150" x2="95" y2="150" class="d-line"/>
+          <line x1="150" y1="150" x2="105" y2="220" class="d-line"/>
+          <path d="M150,150 C250,40 330,250 388,92" class="d-line-accent" stroke-dasharray="5,5" fill="none"/>
+          <circle cx="150" cy="150" r="7" class="d-dot" />
+          <text x="150" y="178" text-anchor="middle" class="d-label-mono" font-size="11">QUERY</text>
+
+          <circle cx="90" cy="80" r="5" fill="var(--cool)"/>
+          <text x="90" y="65" text-anchor="middle" class="d-label-dim" font-size="10">×</text>
+          <circle cx="95" cy="150" r="5" fill="var(--cool)"/>
+          <text x="95" y="135" text-anchor="middle" class="d-label-dim" font-size="10">×</text>
+          <circle cx="105" cy="220" r="5" fill="var(--cool)"/>
+          <text x="105" y="238" text-anchor="middle" class="d-label-dim" font-size="10">×</text>
+          <text x="98" y="256" text-anchor="middle" class="d-label-dim" font-size="11">similar wording</text>
+
+          <circle cx="388" cy="92" r="8" class="d-dot-accent"/>
+          <text x="388" y="68" text-anchor="middle" class="d-label-accent" font-size="11">✓ RELEVANT</text>
+          <text x="388" y="118" text-anchor="middle" class="d-label-dim" font-size="10">far in wording,</text>
+          <text x="388" y="132" text-anchor="middle" class="d-label-dim" font-size="10">right in intent</text>
+        </svg>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE 3 — THE DATA ============ -->
+  <section class="slide" data-notes="The dataset is around five hundred companies in a JSONL file, and I only use the fields that actually carry signal for matching. Before anything else, address and NAICS fields were inconsistently stored — sometimes as nested dicts, sometimes as dict-shaped strings — so the first real piece of code I wrote was a normalization step, not a model call. Clean, consistent fields are what make every later layer trustworthy.">
+    <div class="eyebrow">The Data</div>
+    <h2 class="slide-title">478 companies, one JSONL file</h2>
+    <div class="two-col wide-right">
+      <div>
+        <div class="big-stat">478</div>
+        <div class="stat-label">companies · one JSONL record each</div>
+        <p class="lede" style="margin-top:1.8cqw;">Fields used for filtering and matching:</p>
+        <div class="pill-row">
+          <span class="pill">operational_name</span>
+          <span class="pill">primary_naics</span>
+          <span class="pill">business_model</span>
+          <span class="pill">core_offerings</span>
+          <span class="pill">description</span>
+          <span class="pill">address</span>
+          <span class="pill">employee_count</span>
+          <span class="pill">revenue</span>
+          <span class="pill">year_founded</span>
+          <span class="pill">is_public</span>
+        </div>
+      </div>
+      <div>
+        <div class="code-title">normalize_field()</div>
+        <div class="code-block"><span class="c"># address &amp; primary_naics arrived as real dicts</span>
+<span class="c"># in some rows, dict-shaped strings in others</span>
+<span class="k">def</span> normalize_field(val):
+    <span class="k">if</span> <span class="t">isinstance</span>(val, <span class="t">dict</span>):
+        <span class="k">return</span> val
+    <span class="k">if</span> pd.isna(val) <span class="k">or</span> val <span class="k">is</span> <span class="t">None</span>:
+        <span class="k">return</span> <span class="t">None</span>
+    <span class="k">try</span>:
+        <span class="k">return</span> ast.literal_eval(val.strip())
+    <span class="k">except</span> (<span class="t">ValueError</span>, <span class="t">SyntaxError</span>):
+        <span class="k">return</span> val</div>
+        <p class="lede" style="margin-top:1.2cqw; font-size:1.05cqw;">Ran once, upfront — every downstream layer assumes clean, typed fields.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE 4 — ARCHITECTURE OVERVIEW ============ -->
+  <section class="slide" data-notes="The whole system is a funnel: three layers, each one narrowing the field and getting progressively more expensive per item it looks at. Cheap structured filters remove obvious non-matches first, a fast bi-encoder casts a wide recall net over what's left, and only the final handful goes through a slow, precise cross-encoder. That ordering is the whole efficiency story — expensive compute only ever touches a small set.">
+    <div class="eyebrow">Architecture Overview</div>
+    <h2 class="slide-title">Three layers, shrinking the field each time</h2>
+    <div class="two-col" style="grid-template-columns: 1.05fr 1fr; align-items:center;">
+      <svg viewBox="0 0 440 340" width="100%" style="max-width:24cqw" class="diagram">
+        <text x="160" y="16" text-anchor="middle" class="d-label-mono reveal-item" style="--d:0s" font-size="13">~500 companies</text>
+        <polygon points="30,30 290,30 255,120 65,120" fill="var(--cool-dim)" stroke="var(--border)" stroke-width="1.2" class="reveal-item" style="--d:.1s"/>
+        <polygon points="65,120 255,120 215,220 105,220" fill="#5a4a2e" stroke="var(--accent-dim)" stroke-width="1.2" class="reveal-item" style="--d:.25s"/>
+        <polygon points="105,220 215,220 174,320 146,320" fill="var(--accent)" stroke="var(--accent)" stroke-width="1.2" class="reveal-item" style="--d:.4s"/>
+        <circle cx="160" cy="330" r="5" fill="var(--accent)" class="reveal-item" style="--d:.55s"/>
+
+        <text x="330" y="78" text-anchor="middle" class="d-label-dim reveal-item" style="--d:.15s" font-size="10">LAYER 1 · FILTERS</text>
+        <text x="330" y="98" text-anchor="middle" class="d-label-accent reveal-item" style="--d:.15s" font-size="15">&lt;100</text>
+
+        <text x="330" y="168" text-anchor="middle" class="d-label-dim reveal-item" style="--d:.3s" font-size="10">LAYER 2 · BI-ENCODER</text>
+        <text x="330" y="188" text-anchor="middle" class="d-label-accent reveal-item" style="--d:.3s" font-size="15">TOP 30</text>
+
+        <text x="330" y="268" text-anchor="middle" class="d-label-dim reveal-item" style="--d:.45s" font-size="10">LAYER 3 · CROSS-ENCODER</text>
+        <text x="330" y="288" text-anchor="middle" class="d-label-accent reveal-item" style="--d:.45s" font-size="15">1 MATCH</text>
+      </svg>
+      <div class="reveal-item" style="--d:.6s">
+        <ul class="bullets" style="margin-top:0;">
+          <li><b>~500 companies</b> <span class="dim">— full candidate pool</span></li>
+          <li><b>Layer 1 — structured filters</b> <span class="dim">— cheap, eliminates non-candidates</span></li>
+          <li><b>Layer 2 — bi-encoder</b> <span class="dim">— fast, optimizes for recall</span></li>
+          <li><b>Layer 3 — cross-encoder</b> <span class="dim">— slow, optimizes for precision</span></li>
+        </ul>
+        <p class="lede" style="margin-top:1.6cqw;">Cheap &amp; broad → fast &amp; recall-oriented → slow &amp; precision-oriented.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE 5 — LAYER 1 ============ -->
+  <section class="slide" data-notes="Layer one uses Gemini 3.5 Flash Lite with a Pydantic schema to force structured JSON output at temperature zero, so extraction is deterministic. It pulls out hard filters — countries expanded from regions into ISO codes, employee and revenue bounds, founding year, public status — plus a cleaned semantic query for the later layers. This is cheap and fast, and it's doing real work: a company that fails a hard filter isn't just 'less similar', it's not relevant at all.">
+    <div class="eyebrow">Layer 1 <span class="sep">·</span> Query Understanding</div>
+    <h2 class="slide-title">Turn free text into hard filters</h2>
+    <div class="two-col">
+      <div>
+        <span class="tag accent mono">gemini-3.5-flash-lite</span>
+        <span class="tag mono" style="margin-left:.5cqw;">temperature = 0</span>
+        <ul class="bullets" style="margin-top:1.8cqw;">
+          <li>Structured JSON via a <b>Pydantic schema</b> — no free-form parsing.</li>
+          <li>Countries normalized to <b>ISO codes</b>; regions ("Europe") expanded.</li>
+          <li>Hard bounds: employee min/max, revenue min, year founded, is_public.</li>
+          <li>Also emits a clean <b>semantic_query</b> for Layers 2–3.</li>
+          <li><span class="dim">Not similar → not relevant:</span> eliminates non-candidates before any embedding runs.</li>
+        </ul>
+      </div>
+      <div>
+        <div class="code-title">extraction_schema.py</div>
+        <div class="code-block"><span class="k">class</span> <span class="t">QueryFilters</span>(BaseModel):
+    countries: <span class="t">list</span>[<span class="t">str</span>] | <span class="t">None</span> <span class="c"># ISO-3166</span>
+    employee_count_min: <span class="t">int</span> | <span class="t">None</span>
+    employee_count_max: <span class="t">int</span> | <span class="t">None</span>
+    revenue_min: <span class="t">int</span> | <span class="t">None</span>
+    year_founded_min: <span class="t">int</span> | <span class="t">None</span>
+    is_public: <span class="t">bool</span> | <span class="t">None</span>
+    semantic_query: <span class="t">str</span>
+
+response = client.models.generate_content(
+    model=<span class="s">"gemini-3.5-flash-lite"</span>,
+    response_schema=QueryFilters,
+    temperature=<span class="n">0</span>,
+)</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE 6 — LAYER 2 ============ -->
+  <section class="slide" data-notes="With the pool already cut down, Layer two runs a bi-encoder — BGE small English — to rank everything that survived Layer one. Each company is flattened into a single document combining its name, business model, offerings, NAICS label, and description, and the query and every document get embedded independently, then compared by cosine similarity. This layer is optimized for recall: keep the top thirty candidates so nothing relevant gets dropped before the expensive reranker ever runs.">
+    <div class="eyebrow">Layer 2 <span class="sep">·</span> Bi-Encoder Retrieval</div>
+    <h2 class="slide-title">Fast recall over the filtered set</h2>
+    <div class="two-col wide-right">
+      <div>
+        <span class="tag accent mono">BAAI/bge-small-en-v1.5</span>
+        <ul class="bullets" style="margin-top:1.6cqw;">
+          <li>Each company → <b>one document</b>: name + business model + offerings + NAICS label + description.</li>
+          <li>Query and documents embedded <b>independently</b>, same model.</li>
+          <li>Ranked by <b>cosine similarity</b>.</li>
+          <li>Keep the <b>top 30</b> for reranking.</li>
+        </ul>
+      </div>
+      <svg viewBox="0 0 440 240" width="100%" style="max-width:22cqw" class="diagram">
+        <rect x="10" y="10" width="140" height="36" rx="6" class="d-box"/>
+        <text x="80" y="33" text-anchor="middle" class="d-label" font-size="12">query</text>
+        <line x1="80" y1="46" x2="80" y2="72" class="d-line"/>
+        <rect x="10" y="72" width="140" height="42" rx="6" class="d-box-accent"/>
+        <text x="80" y="97" text-anchor="middle" class="d-label-mono" font-size="10.5">bge-small-en</text>
+        <line x1="80" y1="114" x2="80" y2="138" class="d-line"/>
+        <rect x="30" y="138" width="100" height="22" rx="4" class="d-box"/>
+        <text x="80" y="153" text-anchor="middle" class="d-label-dim" font-size="9">vector</text>
+
+        <rect x="290" y="10" width="140" height="36" rx="6" class="d-box"/>
+        <text x="360" y="33" text-anchor="middle" class="d-label" font-size="12">company doc</text>
+        <line x1="360" y1="46" x2="360" y2="72" class="d-line"/>
+        <rect x="290" y="72" width="140" height="42" rx="6" class="d-box-accent"/>
+        <text x="360" y="97" text-anchor="middle" class="d-label-mono" font-size="10.5">bge-small-en</text>
+        <line x1="360" y1="114" x2="360" y2="138" class="d-line"/>
+        <rect x="310" y="138" width="100" height="22" rx="4" class="d-box"/>
+        <text x="360" y="153" text-anchor="middle" class="d-label-dim" font-size="9">vector</text>
+
+        <line x1="80" y1="160" x2="220" y2="200" class="d-line-accent"/>
+        <line x1="360" y1="160" x2="220" y2="200" class="d-line-accent"/>
+        <circle cx="220" cy="200" r="16" class="d-box-accent"/>
+        <text x="220" y="204" text-anchor="middle" class="d-label-accent" font-size="9">cos</text>
+        <text x="220" y="228" text-anchor="middle" class="d-label-dim" font-size="10">→ top 30</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE 7 — LAYER 3 ============ -->
+  <section class="slide" data-notes="The bi-encoder is fast because the query and the company never see each other during encoding — that's also its ceiling. Layer three's cross-encoder feeds the query and a candidate company into the same transformer together, so full cross-attention can weigh them against each other directly, producing one relevance score per pair. It's far more expensive per comparison, which is exactly why it only ever runs on the thirty survivors, not all the companies.">
+    <div class="eyebrow">Layer 3 <span class="sep">·</span> Cross-Encoder Rerank</div>
+    <h2 class="slide-title">Slow, precise — only on the final 30</h2>
+    <span class="tag accent mono">BAAI/bge-reranker-base</span>
+    <div class="two-col wide-right" style="margin-top:1cqw;">
+      <ul class="bullets" style="margin-top:.6cqw;">
+        <li><b>(query, company)</b> pair enters <b>together</b>.</li>
+        <li>One transformer, full <b>cross-attention</b> between every token pair.</li>
+        <li>Outputs a single <b>relevance score</b> per pair.</li>
+        <li>Rerank the 30 → pick the <b>best company</b>.</li>
+      </ul>
+      <svg viewBox="0 0 460 230" width="100%" style="max-width:24cqw" class="diagram">
+        <rect x="10" y="12" width="90" height="26" rx="5" class="d-box"/>
+        <text x="55" y="29" text-anchor="middle" class="d-label-dim" font-size="9">query</text>
+        <rect x="110" y="12" width="40" height="26" rx="5" fill="none" stroke="var(--border)"/>
+        <text x="130" y="29" text-anchor="middle" class="d-label-dim" font-size="9">vs</text>
+        <rect x="160" y="12" width="90" height="26" rx="5" class="d-box"/>
+        <text x="205" y="29" text-anchor="middle" class="d-label-dim" font-size="8.5">company A</text>
+        <text x="300" y="29" class="d-label-dim" font-size="9">bi-encoder — separate passes</text>
+
+        <rect x="10" y="60" width="90" height="26" rx="5" class="d-box"/>
+        <text x="55" y="77" text-anchor="middle" class="d-label-dim" font-size="9">query</text>
+        <text x="105" y="77" text-anchor="middle" class="d-label-accent" font-size="12">+</text>
+        <rect x="118" y="60" width="90" height="26" rx="5" class="d-box"/>
+        <text x="163" y="77" text-anchor="middle" class="d-label-dim" font-size="8.5">company A</text>
+        <text x="300" y="77" class="d-label-accent" font-size="9">cross-encoder — joint attention</text>
+
+        <line x1="230" y1="100" x2="230" y2="124" class="d-line-accent"/>
+        <rect x="100" y="124" width="260" height="48" rx="8" class="d-box-accent"/>
+        <text x="230" y="144" text-anchor="middle" class="d-label-mono" font-size="10">bge-reranker-base</text>
+        <g stroke="var(--accent-dim)" stroke-width=".7" opacity=".6">
+          <line x1="115" y1="150" x2="345" y2="150"/>
+          <line x1="115" y1="158" x2="345" y2="158"/>
+          <line x1="140" y1="132" x2="140" y2="166"/>
+          <line x1="180" y1="132" x2="180" y2="166"/>
+          <line x1="220" y1="132" x2="220" y2="166"/>
+          <line x1="260" y1="132" x2="260" y2="166"/>
+          <line x1="300" y1="132" x2="300" y2="166"/>
+          <line x1="340" y1="132" x2="340" y2="166"/>
+        </g>
+        <line x1="230" y1="172" x2="230" y2="196" class="d-line-accent"/>
+        <text x="230" y="214" text-anchor="middle" class="d-label-accent" font-size="12">relevance score</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE 8 — WORKED EXAMPLE ============ -->
+  <section class="slide" data-notes="This is the real, printed output of my own solution.py, not a mock-up. The query gives Layer 1 two real hard filters — US only, revenue over $50M — which cuts 478 companies down to 49, including some non-construction names like Walmart or Gillette that just happen to be large US companies; that's expected, industry fit is the next layer's job, not Layer 1's. The bi-encoder's top pick, BNBuilders, is NOT the final answer: DPR Construction, ranked fourth on raw cosine similarity, becomes the top match after cross-attention reranking. That gap between the bi-encoder's #1 and the cross-encoder's #1 is the whole thesis of this talk, straight from my own terminal output.">
+    <div class="eyebrow">Worked Example</div>
+    <h2 class="slide-title">Query → filters → candidates → match</h2>
+    <p class="query-quote">"Construction companies in the United States with revenue over $50 million"</p>
+    <div class="step-flow">
+      <div class="step">
+        <div class="step-idx">1</div>
+        <div class="step-body">
+          <div class="step-label">Layer 1 — extracted filters (printed from solution.py)</div>
+          <div class="code-block" style="font-size:.95cqw; padding:1cqw 1.3cqw;">{ "countries": ["us"], "employee_count_min": null, "employee_count_max": null,
+  "revenue_min": 50000000, "year_founded_min": null, "is_public": null,
+  "semantic_query": "construction contractor builder" }</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-idx">2</div>
+        <div class="step-body">
+          <div class="step-label">Remaining after Layer 1</div>
+          <div><span class="mono" style="font-size:1.3cqw; color:var(--text);">478 → 49 companies</span></div>
+          <div style="font-size:.95cqw; color:var(--text-dim); margin-top:.3cqw;">country + revenue filters applied; industry isn't filtered here, so some large non-construction US companies (Walmart, Gillette) survive too — semantic ranking sorts that out next</div>
+        </div>
+      </div>
+      <div class="step">
+        <div class="step-idx">3</div>
+        <div class="step-body">
+          <div class="step-label">Top bi-encoder candidates (ranked by cosine similarity)</div>
+          <div class="mono" style="font-size:1.0cqw; color:var(--text-dim); line-height:1.7;">
+            1. BNBuilders<br>
+            2. Tutor Perini<br>
+            3. Focus Civil Construction Group<br>
+            4. DPR Construction<br>
+            5. Kiewit
+          </div>
+        </div>
+      </div>
+      <div class="step final">
+        <div class="step-idx">✓</div>
+        <div class="step-body">
+          <div class="step-label">Layer 3 final pick</div>
+          <div class="mono" style="font-size:1.25cqw; color:var(--accent); font-weight:700;">DPR Construction <span class="mono" style="font-size:.85cqw; color:var(--text-dim); font-weight:400;">— reranker score 0.860 · bi-encoder cosine 0.658</span></div>
+          <div style="font-size:.95cqw; color:var(--text-dim); margin-top:.3cqw; max-width:40cqw;">American general contractor, founded 1990, ~9,000 employees, $9.5B revenue. Ranked <b style="color:var(--text)">#4</b> on raw similarity, <b style="color:var(--accent)">#1</b> after cross-attention — not the most similar-sounding, the most relevant.</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE 9 — MODEL SELECTION ============ -->
+  <section class="slide" data-notes="I didn't start with the small models — I started with bge-m3 and the v2-m3 reranker because they're the stronger, multilingual default choice. In practice they were heavier to run and didn't produce clearly better rankings on this dataset, which is entirely English-language company descriptions. Multilingual capacity was pure overhead here, so I switched to the small, English-only pair for comparable relevance at a fraction of the latency.">
+    <div class="eyebrow">Model Selection</div>
+    <h2 class="slide-title">Heavier wasn't better</h2>
+    <div class="two-col" style="align-items:center; grid-template-columns: 1fr .4fr 1fr;">
+      <div class="card cool">
+        <div class="card-label">First attempt</div>
+        <div class="card-title cool-text">bge-m3<br>+ bge-reranker-v2-m3</div>
+        <ul>
+          <li>Multilingual, larger parameter count</li>
+          <li>Slower inference, <span class="placeholder">[+Xms/query]</span></li>
+          <li>No clear relevance gain on an English-only dataset</li>
+        </ul>
+      </div>
+      <div style="text-align:center; font-size:1.8cqw; color:var(--text-faint);">→</div>
+      <div class="card hot">
+        <div class="card-label">Switched to</div>
+        <div class="card-title">bge-small-en-v1.5<br>+ bge-reranker-base</div>
+        <ul>
+          <li>English-only, far smaller</li>
+          <li>Faster at both retrieval &amp; rerank steps</li>
+          <li>Comparable relevance on this task</li>
+        </ul>
+      </div>
+    </div>
+    <p class="lede" style="margin-top:2.2cqw;">Multilingual breadth is wasted cost when every company description is in English.</p>
+  </section>
+
+  <!-- ============ SLIDE 10 — TRADE-OFFS ============ -->
+  <section class="slide" data-notes="The whole architecture is a deliberate trade-off between speed, accuracy, and cost, and the ordering of the three layers is the point. Cheap filters run on all 478 companies, the fast bi-encoder runs on whatever's left to protect recall, and the expensive cross-encoder only ever touches the final thirty — so the slowest, most accurate step never has to scale with the full dataset. That's how the pipeline stays fast overall without sacrificing precision where it matters.">
+    <div class="eyebrow">Trade-offs</div>
+    <h2 class="slide-title">Spend precision where it's cheap to spend</h2>
+    <table class="compare">
+      <thead>
+        <tr><th>Layer</th><th>Speed</th><th>Accuracy</th><th>Cost</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="layer">Layer 1 — Filters<span class="sub">~500 candidates</span></td>
+          <td><div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i></div></td>
+          <td><div class="dots"><i class="on"></i><i></i><i></i></div></td>
+          <td><div class="dots"><i class="on"></i><i></i><i></i></div></td>
+        </tr>
+        <tr>
+          <td class="layer">Layer 2 — Bi-Encoder<span class="sub">&lt;100 candidates</span></td>
+          <td><div class="dots"><i class="on"></i><i class="on"></i><i></i></div></td>
+          <td><div class="dots"><i class="on"></i><i class="on"></i><i></i></div></td>
+          <td><div class="dots"><i class="on"></i><i></i><i></i></div></td>
+        </tr>
+        <tr>
+          <td class="layer">Layer 3 — Cross-Encoder<span class="sub">30 candidates</span></td>
+          <td><div class="dots"><i class="on"></i><i></i><i></i></div></td>
+          <td><div class="dots"><i class="on"></i><i class="on"></i><i class="on"></i></div></td>
+          <td><div class="dots"><i class="on"></i><i class="on"></i><i></i></div></td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="lede" style="margin-top:1.8cqw;">Cost scales with the <i>size</i> of the layer's input — which is exactly why each layer narrows the field for the next.</p>
+  </section>
+
+  <!-- ============ SLIDE 11 — ERROR ANALYSIS ============ -->
+  <section class="slide" data-notes="A few real failure modes showed up while building this — and the worked example on slide eight actually hit the first one: no geography or size terms in that query meant Layer one extracted nothing, so Layer two had to search the full 478 companies instead of a filtered subset. A lot of N/A fields in the raw data weaken structured filtering more generally. I also found that padding the semantic query with extra 'similar' words actually hurt — it pulled in companies that sounded right but weren't — so I cut that back down.">
+    <div class="eyebrow">Error Analysis &amp; Failure Modes</div>
+    <h2 class="slide-title">Where the pipeline still breaks</h2>
+    <ul class="bullets" style="font-size:1.28cqw; max-width:46cqw;">
+      <li>Queries with <b>no extractable filters</b> → Layer 1 can't shrink the pool, so Layers 2–3 search a larger, noisier space.</li>
+      <li>Many fields are <b class="mono">N/A</b> in the raw data → weaker structured filtering, more reliance on semantic ranking alone.</li>
+      <li>Long descriptions can exceed the embedding model's <b>context window</b> → truncated before encoding <span class="dim">(fix in place; may lose detail)</span>.</li>
+      <li>Over-expanding the semantic query with extra "similar" words <b>added noise</b> → pulled in similar-sounding, less relevant companies → expansion was reduced.</li>
+    </ul>
+  </section>
+
+  <!-- ============ SLIDE 12 — SCALING ============ -->
+  <section class="slide" data-notes="478 companies fits comfortably in memory with brute-force cosine similarity, but the same shape needs real infrastructure at five hundred thousand-plus. The fix is batching embedding generation, staying with small English-only models to keep inference cost flat, precomputing and caching embeddings behind a proper vector index instead of brute force, and widening the rerank window proportionally so recall doesn't shrink as the pool grows.">
+    <div class="eyebrow">Scaling to 500K+</div>
+    <h2 class="slide-title">Same shape, bigger numbers</h2>
+    <div class="two-col wide-right">
+      <div>
+        <div class="stat-label">dataset size</div>
+        <div style="display:flex; align-items:baseline; gap:1cqw; margin-top:.4cqw;">
+          <span class="big-stat" style="font-size:2.6cqw; color:var(--text-dim);">478</span>
+          <span style="font-size:1.8cqw; color:var(--text-faint);">→</span>
+          <span class="big-stat" style="font-size:2.6cqw;">500,000+</span>
+        </div>
+        <p class="lede" style="margin-top:1.4cqw; font-size:1.1cqw;">The three-layer shape doesn't change — what changes is the infrastructure under each layer.</p>
+      </div>
+      <ul class="bullets" style="margin-top:0;">
+        <li><b>Batch</b> embedding generation instead of per-record calls.</li>
+        <li>Stay with <b>small, English-only models</b> to keep inference cost flat.</li>
+        <li><b>Precompute &amp; cache</b> company embeddings behind a vector index — no brute-force cosine.</li>
+        <li><b>Widen the rerank window</b> proportionally so recall doesn't shrink at scale.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE 13 — NEXT STEPS ============ -->
+  <section class="slide" data-notes="The natural next step is to stop hand-checking results and start testing the pipeline the way it tests companies: generate synthetic queries and edge cases directly from the dataset's own fields, so each one has a known correct answer. Running those through the pipeline and scoring the results closes the loop — it gives a concrete, repeatable way to tune the Layer 1 prompt and the Layer 2/3 thresholds instead of adjusting by feel.">
+    <div class="eyebrow">Next Steps</div>
+    <h2 class="slide-title">Testing the pipeline the way it tests companies</h2>
+    <div class="two-col" style="grid-template-columns:1.1fr .9fr; align-items:center;">
+      <ul class="bullets" style="margin-top:0;">
+        <li>Generate <b>synthetic queries</b> directly from the dataset's own fields — each gets a known correct answer.</li>
+        <li>Include <b>edge cases</b>: ambiguous intent, conflicting filters, missing fields.</li>
+        <li>Run them through the pipeline and <b>score the matches</b>.</li>
+        <li>Use results to <b>tune</b> the Layer 1 prompt and Layer 2/3 thresholds automatically.</li>
+      </ul>
+      <svg viewBox="0 0 320 300" width="100%" style="max-width:19cqw" class="diagram">
+        <rect x="20" y="10" width="120" height="40" rx="7" class="d-box"/>
+        <text x="80" y="34" text-anchor="middle" class="d-label" font-size="11">Dataset</text>
+        <rect x="180" y="10" width="120" height="40" rx="7" class="d-box"/>
+        <text x="240" y="28" text-anchor="middle" class="d-label" font-size="10.5">Generate</text>
+        <text x="240" y="42" text-anchor="middle" class="d-label-dim" font-size="8.5">synthetic queries</text>
+        <rect x="180" y="200" width="120" height="40" rx="7" class="d-box-accent"/>
+        <text x="240" y="224" text-anchor="middle" class="d-label" font-size="11">Run pipeline</text>
+        <rect x="20" y="200" width="120" height="40" rx="7" class="d-box"/>
+        <text x="80" y="218" text-anchor="middle" class="d-label" font-size="10.5">Evaluate</text>
+        <text x="80" y="232" text-anchor="middle" class="d-label-dim" font-size="8.5">&amp; tune</text>
+
+        <path d="M140,30 h40" class="d-line-accent" marker-end="url(#arrow)"/>
+        <path d="M240,50 v150" class="d-line-accent" marker-end="url(#arrow)"/>
+        <path d="M180,220 h-40" class="d-line-accent" marker-end="url(#arrow)"/>
+        <path d="M80,200 v-150" class="d-line-accent" marker-end="url(#arrow)"/>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+            <path d="M0,0 L8,4 L0,8 Z" fill="var(--accent)"/>
+          </marker>
+        </defs>
+        <text x="160" y="140" text-anchor="middle" class="d-label-dim" font-size="9">continuous loop</text>
+      </svg>
+    </div>
+  </section>
+
+  <!-- ============ SLIDE 14 — THANK YOU ============ -->
+  <section class="slide close-slide" data-notes="Thanks for the time — that's the pipeline end to end: structured filters, bi-encoder recall, and a cross-encoder for the final call, with real trade-offs made at every layer. Happy to go deeper into any layer, the model choices, or the scaling plan. The code's in the linked repo.">
+    <div class="eyebrow">Thank You</div>
+    <h2 class="title-main" style="font-size:3.6cqw;">Questions?</h2>
+    <div class="title-byline" style="margin-top:1.6cqw;">
+      <span class="name">Razvan Voica</span>
+      <span class="divider"></span>
+      <span>Veridion Home Assignment</span>
+    </div>
+    <div class="repo-pill mono">⌥ github.com/razvan206/Veridion-Home-Assignment-Intent-Qualification</div>
+  </section>
+
+  <button class="nav-btn prev" aria-label="Previous slide" onclick="go(-1)">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+  </button>
+  <button class="nav-btn next" aria-label="Next slide" onclick="go(1)">
+    <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+  </button>
+  <div class="nav-zone left" onclick="go(-1)"></div>
+  <div class="nav-zone right" onclick="go(1)"></div>
+
+  <div class="notes-drawer" id="notesDrawer">
+    <div class="notes-label">Speaker Notes</div>
+    <div class="notes-text" id="notesText"></div>
+  </div>
+
+</div>
+
+<script>
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const total = slides.length;
+  let idx = 0;
+
+  const progressFill = document.getElementById('progressFill');
+  const curNum = document.getElementById('curNum');
+  const totalNum = document.getElementById('totalNum');
+  const notesDrawer = document.getElementById('notesDrawer');
+  const notesText = document.getElementById('notesText');
+
+  totalNum.textContent = String(total).padStart(2, '0');
+
+  function pad(n){ return String(n).padStart(2, '0'); }
+
+  function retriggerReveal(slide){
+    slide.querySelectorAll('.reveal-item').forEach(el => {
+      el.style.animation = 'none';
+      void el.offsetHeight;
+      el.style.animation = '';
+    });
+  }
+
+  function render(){
+    slides.forEach((s, i) => {
+      s.classList.toggle('active', i === idx);
+      s.classList.toggle('exit-up', i < idx);
+    });
+    progressFill.style.width = ((idx + 1) / total * 100) + '%';
+    curNum.textContent = pad(idx + 1);
+    notesText.textContent = slides[idx].dataset.notes || '';
+    retriggerReveal(slides[idx]);
+  }
+
+  function go(delta){
+    const next = idx + delta;
+    if (next < 0 || next >= total) return;
+    idx = next;
+    render();
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)) { e.preventDefault(); go(1); }
+    else if (['ArrowLeft','ArrowUp','PageUp'].includes(e.key)) { e.preventDefault(); go(-1); }
+    else if (e.key === 'Home') { e.preventDefault(); idx = 0; render(); }
+    else if (e.key === 'End') { e.preventDefault(); idx = total - 1; render(); }
+    else if (e.key === 'n' || e.key === 'N') { notesDrawer.classList.toggle('open'); }
+  });
+
+  render();
+</script>
+
+</body>
+</html>
